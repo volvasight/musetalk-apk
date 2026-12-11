@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Motif kawung: empat kelopak oval mengelilingi titik tengah -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="150dp" android:height="150dp" android:viewportWidth="100" android:viewportHeight="100">
+    <group android:pivotX="50" android:pivotY="50" android:rotation="45">
+        <path android:fillColor="#26FFFFFF" android:pathData="M50,8 C64,8 64,42 50,42 C36,42 36,8 50,8 Z" />
+        <path android:fillColor="#26FFFFFF" android:pathData="M50,58 C64,58 64,92 50,92 C36,92 36,58 50,58 Z" />
+        <path android:fillColor="#26FFFFFF" android:pathData="M8,50 C8,36 42,36 42,50 C42,64 8,64 8,50 Z" />
+        <path android:fillColor="#26FFFFFF" android:pathData="M58,50 C58,36 92,36 92,50 C92,64 58,64 58,50 Z" />
+        <path android:strokeColor="#40FFFFFF" android:strokeWidth="1.5" android:pathData="M50,14 L50,36 M50,64 L50,86 M14,50 L36,50 M64,50 L86,50" />
+    </group>
+    <path android:fillColor="#FF9A76" android:pathData="M50,50m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+</vector>
