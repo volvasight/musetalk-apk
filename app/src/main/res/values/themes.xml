@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MuseTalk.Krem" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/teal</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/mustard</item>
+        <item name="colorOnSecondary">@color/ink</item>
+        <item name="colorTertiary">@color/coral</item>
+        <item name="android:colorBackground">@color/krem</item>
+        <item name="colorSurface">@color/krem_card</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="android:statusBarColor">@color/teal</item>
+        <item name="android:navigationBarColor">@color/krem</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="mtBg">@color/krem</item>
+        <item name="mtCard">@color/krem_card</item>
+        <item name="mtCardAlt">@color/krem_alt</item>
+        <item name="mtStroke">@color/teal</item>
+        <item name="mtText">@color/ink</item>
+        <item name="mtTextMuted">@color/ink_muted</item>
+        <item name="mtAccent">@color/teal</item>
+        <item name="mtOnAccent">@color/white</item>
+        <item name="mtYellow">@color/mustard</item>
+        <item name="mtCoral">@color/coral</item>
+        <item name="mtNav">@color/ink</item>
+        <item name="mtNavSelected">@color/krem</item>
+        <item name="mtNavText">@color/krem</item>
+        <item name="mtNavTextSelected">@color/ink</item>
+        <item name="mtHeader">@color/teal</item>
+        <item name="mtChipBg">#E3F0EC</item>
+    </style>
+
+    <style name="Theme.MuseTalk.Amoled" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/violet</item>
+        <item name="colorOnPrimary">#140A33</item>
+        <item name="colorSecondary">@color/mustard</item>
+        <item name="colorOnSecondary">@color/ink</item>
+        <item name="colorTertiary">@color/coral</item>
+        <item name="android:colorBackground">@color/amoled</item>
+        <item name="colorSurface">@color/amoled_card</item>
+        <item name="colorOnSurface">@color/amoled_text</item>
+        <item name="android:statusBarColor">@color/amoled</item>
+        <item name="android:navigationBarColor">@color/amoled</item>
+        <item name="mtBg">@color/amoled</item>
+        <item name="mtCard">@color/amoled_card</item>
+        <item name="mtCardAlt">@color/amoled_alt</item>
+        <item name="mtStroke">#33FFFFFF</item>
+        <item name="mtText">@color/amoled_text</item>
+        <item name="mtTextMuted">@color/amoled_muted</item>
+        <item name="mtAccent">@color/violet</item>
+        <item name="mtOnAccent">#140A33</item>
+        <item name="mtYellow">@color/mustard</item>
+        <item name="mtCoral">@color/coral</item>
+        <item name="mtNav">@color/amoled_alt</item>
+        <item name="mtNavSelected">@color/violet</item>
+        <item name="mtNavText">@color/amoled_muted</item>
+        <item name="mtNavTextSelected">#140A33</item>
+        <item name="mtHeader">#17181E</item>
+        <item name="mtChipBg">#241C4D</item>
+    </style>
+</resources>

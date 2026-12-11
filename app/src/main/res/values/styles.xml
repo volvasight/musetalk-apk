@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="MtNavItem">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/mtNavText</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="MtTitle">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/mtText</item>
+    </style>
+    <style name="MtBody">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">?attr/mtText</item>
+    </style>
+    <style name="MtMuted">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">?attr/mtTextMuted</item>
+    </style>
+</resources>

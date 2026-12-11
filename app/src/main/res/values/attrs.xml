@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="mtBg" format="color" />
+    <attr name="mtCard" format="color" />
+    <attr name="mtCardAlt" format="color" />
+    <attr name="mtStroke" format="color" />
+    <attr name="mtText" format="color" />
+    <attr name="mtTextMuted" format="color" />
+    <attr name="mtAccent" format="color" />
+    <attr name="mtOnAccent" format="color" />
+    <attr name="mtYellow" format="color" />
+    <attr name="mtCoral" format="color" />
+    <attr name="mtNav" format="color" />
+    <attr name="mtNavSelected" format="color" />
+    <attr name="mtNavText" format="color" />
+    <attr name="mtNavTextSelected" format="color" />
+    <attr name="mtHeader" format="color" />
+    <attr name="mtChipBg" format="color" />
+</resources>
