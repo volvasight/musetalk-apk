@@ -23,6 +23,10 @@ object Prefs {
     fun sbKey(c: Context): String = sp(c).getString("sbKey", "") ?: ""
     fun inviteEvery(c: Context): Int = sp(c).getInt("inviteEvery", 5)
 
+    /** Profiles that were in use when deleted; removed on the next app start. */
+    fun pendingProfileDeletes(c: Context): Set<String> = sp(c).getStringSet("pendingDel", emptySet())?.toSet() ?: emptySet()
+    fun setPendingProfileDeletes(c: Context, v: Set<String>) = sp(c).edit().putStringSet("pendingDel", v).commit()
+
     fun save(c: Context, roomUrl: String, museUrl: String, usageUrl: String, sbUrl: String, sbKey: String, every: Int) {
         sp(c).edit()
             .putString("roomUrl", roomUrl.ifBlank { DEFAULT_ROOM_URL })

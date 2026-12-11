@@ -17,6 +17,12 @@ import android.widget.FrameLayout
 import android.widget.ProgressBar
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 
 /**
@@ -59,7 +65,7 @@ class GrupFragment : Fragment() {
                 try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: ActivityNotFoundException) {}
                 return true
             }
-            override fun onPageFinished(view: WebView, url: String) { progress.visibility = View.GONE; pendingJs?.let { js -> pendingJs = null; view.postDelayed({ view.evaluateJavascript(js, null) }, 1200) } }
+            override fun onPageFinished(view: WebView, url: String) { progress.visibility = View.GONE; view.evaluateJavascript(COPY_SHIM, null); pendingJs?.let { js -> pendingJs = null; view.postDelayed({ view.evaluateJavascript(js, null) }, 1200) } }
         }
         w.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, p: Int) { progress.visibility = if (p < 100) View.VISIBLE else View.GONE }
@@ -69,6 +75,18 @@ class GrupFragment : Fragment() {
                 return try { picker.launch(params.createIntent()); true } catch (_: Exception) { fileCallback = null; false }
             }
         }
+        // Web "Salin" buttons: navigator.clipboard is often blocked inside a WebView,
+        // so the room page gets a small copy bridge, limited to the room's own origin.
+        val roomOrigin = Uri.parse(Prefs.roomUrl(requireContext())).let { "${it.scheme}://${it.host}" }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) try {
+            WebViewCompat.addWebMessageListener(w, "museTalkCopy", setOf(roomOrigin)) { _, msg, _, _, _ ->
+                val text = msg.data ?: return@addWebMessageListener
+                val ctx = context ?: return@addWebMessageListener
+                (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                    .setPrimaryClip(ClipData.newPlainText("Muse Talk", text))
+                Toast.makeText(ctx, "Disalin ✓", Toast.LENGTH_SHORT).show()
+            }
+        } catch (_: Exception) {}
         view.findViewById<View>(R.id.grupReload).setOnClickListener { w.reload() }
         if (savedInstanceState != null && w.restoreState(savedInstanceState) != null) {
             loadedUrl = Prefs.roomUrl(requireContext())
@@ -114,5 +132,17 @@ class GrupFragment : Fragment() {
         web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
         web = null
         super.onDestroyView()
+    }
+
+    companion object {
+        private const val COPY_SHIM = """
+          (function(){try{
+            if(!window.museTalkCopy||window.__mtCopy) return; window.__mtCopy=1;
+            var c=navigator.clipboard||{};
+            var f=function(t){window.museTalkCopy.postMessage(String(t)); return Promise.resolve();};
+            try{ Object.defineProperty(navigator,'clipboard',{value:Object.assign(Object.create(Object.getPrototypeOf(c)||{}),{writeText:f,readText:c.readText&&c.readText.bind(c)}),configurable:true}); }
+            catch(e){ try{ c.writeText=f; }catch(_){} }
+          }catch(e){}})();
+        """
     }
 }

@@ -190,6 +190,7 @@ class AkunFragment : Fragment() {
                 Store.saveAccounts(ctx(), list)
                 Store.deleteStatus(ctx(), a.id)
                 render()
+                toast("${a.name} dihapus.")
             }
             .show()
     }
@@ -259,18 +260,28 @@ class AkunFragment : Fragment() {
 
     private fun showInvite(a: Account, member: String, invite: String) {
         val c = ctx()
-        val cm = c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("Undangan Muse Talk", invite))
+        copy(invite)
         val tv = TextView(c).apply { text = invite; textSize = 12f; setTextIsSelectable(true); setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0) }
-        MaterialAlertDialogBuilder(c)
+        val dlg = MaterialAlertDialogBuilder(c)
             .setTitle("$member masuk grup ✓")
-            .setMessage("Undangan sudah disalin (tanpa kunci Supabase). Tempel ke chat ${a.name} dan kirim. Habis itu ${a.name} akan minta kamu mengisi kunci di kartu aman Muse.")
+            .setMessage("Undangan sudah otomatis disalin (tanpa kunci Supabase). Ketuk Salin kalau perlu lagi, lalu tempel ke chat ${a.name}. Habis itu ${a.name} akan minta kamu mengisi kunci di kartu aman Muse.")
             .setView(androidx.core.widget.NestedScrollView(c).apply { addView(tv) })
+            .setNeutralButton("Salin", null)
             .setNegativeButton("Tutup", null)
-            .setPositiveButton("Tempel ke chat ${a.name}") { _, _ ->
+            .setPositiveButton("Tempel ke chat") { _, _ ->
                 startActivity(Isolation.intent(c, a, AccountActivity.ACTION_COMPOSE, invite))
             }
-            .show()
+            .create()
+        dlg.setOnShowListener {
+            // Keep the dialog open when copying.
+            dlg.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { copy(invite); toast("Undangan disalin ✓") }
+        }
+        dlg.show()
+    }
+
+    private fun copy(text: String) {
+        val cm = ctx().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("Undangan Muse Talk", text))
     }
 
     // ---------- Broadcast (private to every account) ----------

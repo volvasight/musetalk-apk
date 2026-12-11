@@ -114,14 +114,37 @@ object Isolation {
         return dirs.sumOf { dirSize(it) }
     }
 
+    /** Finishes profile deletions postponed by [wipe]. Call before any WebView is created. */
+    fun finishPendingDeletes(c: Context) {
+        val pending = Prefs.pendingProfileDeletes(c)
+        if (pending.isEmpty() || !multiProfileSupported()) return
+        val left = pending.filterNot { name ->
+            try { ProfileStore.getInstance().deleteProfile(name); true }
+            catch (e: IllegalArgumentException) { true } // already gone
+            catch (_: Exception) { false }
+        }.toSet()
+        Prefs.setPendingProfileDeletes(c, left)
+    }
+
     /** Wipes the login and data of one account. Returns an error message or null. */
     fun wipe(c: Context, a: Account): String? {
         when (a.mode) {
             "profile" -> {
-                if (AccountActivity.openInMainProcess.contains(a.id)) return "Tutup dulu chat ${a.name}, lalu hapus lagi."
                 return try {
                     ProfileStore.getInstance().deleteProfile(a.profile); null
-                } catch (e: Exception) { "Profil belum bisa dihapus (${e.javaClass.simpleName}). Tutup aplikasi lalu coba lagi." }
+                } catch (e: Exception) {
+                    // A profile that was opened since the app started can't be deleted until restart.
+                    // Clear its login now and finish the delete on the next start.
+                    try {
+                        ProfileStore.getInstance().getProfile(a.profile)?.let { p ->
+                            p.cookieManager.removeAllCookies(null)
+                            p.cookieManager.flush()
+                            p.webStorage.deleteAllData()
+                        }
+                    } catch (_: Exception) {}
+                    Prefs.setPendingProfileDeletes(c, Prefs.pendingProfileDeletes(c) + a.profile)
+                    null
+                }
             }
             "process" -> {
                 pidOf(c, a)?.let { android.os.Process.killProcess(it) }

@@ -22,6 +22,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         Store.clearOldResults(this)
+        try { Isolation.finishPendingDeletes(this) } catch (_: Throwable) {}
 
         current = savedInstanceState?.getString("tab") ?: "akun"
         val fm = supportFragmentManager
