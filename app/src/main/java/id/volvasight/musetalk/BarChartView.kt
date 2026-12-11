@@ -13,9 +13,9 @@ class BarChartView @JvmOverloads constructor(c: Context, attrs: AttributeSet? = 
         set(v) { field = v; invalidate() }
     var labels: List<String> = List(7) { "" }
         set(v) { field = v; invalidate() }
-    var barColor = 0xFF2C7465.toInt()
-    var todayColor = 0xFFF07386.toInt()
-    var emptyColor = 0x332C7465
+    var barColor = 0xFF4B3B8F.toInt()
+    var todayColor = 0xFFFF9A76.toInt()
+    var emptyColor = 0x334B3B8F
     var textColor = 0xFF1D1D1B.toInt()
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)

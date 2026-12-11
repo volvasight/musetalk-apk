@@ -84,7 +84,7 @@ class MainActivity : AppCompatActivity() {
                         else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         }
         val themeGroup = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        val rKrem = RadioButton(this).apply { text = "Krem"; id = View.generateViewId() }
+        val rKrem = RadioButton(this).apply { text = "Senja"; id = View.generateViewId() }
         val rAmoled = RadioButton(this).apply { text = "AMOLED"; id = View.generateViewId() }
         themeGroup.addView(rKrem); themeGroup.addView(rAmoled)
         themeGroup.check(if (Prefs.theme(this) == "amoled") rAmoled.id else rKrem.id)

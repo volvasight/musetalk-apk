@@ -78,11 +78,11 @@ class AkunFragment : Fragment() {
         val running = Isolation.isRunning(c, a)
         chips.addView(Ui.chip(c, if (running) "● Sesi Aktif" else "○ Sesi Tidur", accent, chipBg))
         if (st.optBoolean("hasCookie")) chips.addView(Ui.chip(c, "Cookie Tersimpan", 0xFF4B44C2.toInt(), 0x224B44C2))
-        else chips.addView(Ui.chip(c, "Belum login", Ui.attr(c, R.attr.mtCoral), 0x22F07386))
+        else chips.addView(Ui.chip(c, "Belum login", Ui.attr(c, R.attr.mtCoral), 0x22D64F6E))
         val pss = Isolation.pssKb(c, a)
         if (pss != null) chips.addView(Ui.chip(c, "RAM ${pss / 1024} MB", accent, chipBg))
         else if (running) chips.addView(Ui.chip(c, "RAM Aktif", accent, chipBg))
-        if (a.roomMember.isNotEmpty()) chips.addView(Ui.chip(c, "Di grup", 0xFF8F4D00.toInt(), 0x33F5B533))
+        if (a.roomMember.isNotEmpty()) chips.addView(Ui.chip(c, "Di grup", 0xFFB4532F.toInt(), 0x33FF9A76))
 
         val q = st.optJSONObject("quota")
         val quotaText = v.findViewById<TextView>(R.id.quota)
