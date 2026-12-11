@@ -40,6 +40,6 @@
         android:background="@drawable/bg_fab"
         android:gravity="center"
         android:text="⚙"
-        android:textColor="#1D1D1B"
+        android:textColor="#221E33"
         android:textSize="20sp" />
 </LinearLayout>
