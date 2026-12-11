@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="krem">#FBF3DF</color>
-    <color name="krem_card">#FFFAF0</color>
-    <color name="krem_alt">#F6ECD2</color>
-    <color name="teal">#2C7465</color>
-    <color name="teal_dark">#1F5A4E</color>
-    <color name="mustard">#F5B533</color>
-    <color name="coral">#F07386</color>
-    <color name="ink">#1D1D1B</color>
-    <color name="ink_muted">#5E5D55</color>
+    <color name="krem">#F4F1FB</color>
+    <color name="krem_card">#FFFFFF</color>
+    <color name="krem_alt">#ECE6F7</color>
+    <color name="teal">#4B3B8F</color>
+    <color name="teal_dark">#33286A</color>
+    <color name="mustard">#FF9A76</color>
+    <color name="coral">#D64F6E</color>
+    <color name="ink">#221E33</color>
+    <color name="ink_muted">#5F5A73</color>
     <color name="amoled">#000000</color>
     <color name="amoled_card">#111217</color>
     <color name="amoled_alt">#1A1B22</color>

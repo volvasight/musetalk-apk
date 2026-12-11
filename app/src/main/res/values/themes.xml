@@ -15,19 +15,19 @@
         <item name="mtBg">@color/krem</item>
         <item name="mtCard">@color/krem_card</item>
         <item name="mtCardAlt">@color/krem_alt</item>
-        <item name="mtStroke">@color/teal</item>
+        <item name="mtStroke">#D6CCF0</item>
         <item name="mtText">@color/ink</item>
         <item name="mtTextMuted">@color/ink_muted</item>
         <item name="mtAccent">@color/teal</item>
         <item name="mtOnAccent">@color/white</item>
         <item name="mtYellow">@color/mustard</item>
         <item name="mtCoral">@color/coral</item>
-        <item name="mtNav">@color/ink</item>
-        <item name="mtNavSelected">@color/krem</item>
-        <item name="mtNavText">@color/krem</item>
+        <item name="mtNav">#2E2457</item>
+        <item name="mtNavSelected">@color/mustard</item>
+        <item name="mtNavText">#E9E4F7</item>
         <item name="mtNavTextSelected">@color/ink</item>
         <item name="mtHeader">@color/teal</item>
-        <item name="mtChipBg">#E3F0EC</item>
+        <item name="mtChipBg">#ECE6F7</item>
     </style>
 
     <style name="Theme.MuseTalk.Amoled" parent="Theme.Material3.Dark.NoActionBar">
