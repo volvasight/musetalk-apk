@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 class MainActivity : AppCompatActivity() {
@@ -37,6 +38,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.navGrup).setOnClickListener { show("grup") }
         findViewById<View>(R.id.navMonitor).setOnClickListener { show("monitor") }
         show(current)
+        if (savedInstanceState == null) Updater.autoCheck(this, lifecycleScope)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -98,6 +100,7 @@ class MainActivity : AppCompatActivity() {
         box.addView(label("Supabase publishable key, cuma disimpan di HP ini")); box.addView(sbKey)
         box.addView(label("Halaman pemakaian/kuota muse.ai")); box.addView(usage)
         box.addView(label("Interval cek ruangan di undangan (menit: 1/5/15/30/60)")); box.addView(every)
+        box.addView(label("Versi aplikasi: ${BuildConfig.VERSION_NAME}"))
         box.addView(TextView(this).apply {
             textSize = 12f
             text = "Kunci Supabase jangan pakai service_role/secret. Siapa pun yang pegang kunci ini bisa baca semua pesan ruangan."
@@ -109,6 +112,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Pengaturan")
             .setView(scroll)
             .setNegativeButton("Batal", null)
+            .setNeutralButton("Cek update") { _, _ -> Updater.check(this, lifecycleScope, manual = true) }
             .setPositiveButton("Simpan") { _, _ ->
                 val key = sbKey.text.toString()
                 if (key.startsWith("sb_secret_") || key.contains("service_role")) {
