@@ -1,0 +1,36 @@
+package id.volvasight.musetalk
+
+import android.content.Context
+
+/** Settings. Read by the main process; account processes receive values via Intent extras. */
+object Prefs {
+    private const val FILE = "musetalk_prefs"
+    const val DEFAULT_ROOM_URL = "https://volvasight.github.io/musetalk-bridge/"
+    const val DEFAULT_MUSE_URL = "https://www.muse.ai/"
+    const val DEFAULT_USAGE_URL = "https://www.muse.ai/settings"
+
+    private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun theme(c: Context): String = sp(c).getString("theme", "krem") ?: "krem"
+    fun setTheme(c: Context, v: String) = sp(c).edit().putString("theme", v).apply()
+    fun themeRes(theme: String): Int =
+        if (theme == "amoled") R.style.Theme_MuseTalk_Amoled else R.style.Theme_MuseTalk_Krem
+
+    fun roomUrl(c: Context): String = sp(c).getString("roomUrl", DEFAULT_ROOM_URL) ?: DEFAULT_ROOM_URL
+    fun museUrl(c: Context): String = sp(c).getString("museUrl", DEFAULT_MUSE_URL) ?: DEFAULT_MUSE_URL
+    fun usageUrl(c: Context): String = sp(c).getString("usageUrl", DEFAULT_USAGE_URL) ?: DEFAULT_USAGE_URL
+    fun sbUrl(c: Context): String = sp(c).getString("sbUrl", "") ?: ""
+    fun sbKey(c: Context): String = sp(c).getString("sbKey", "") ?: ""
+    fun inviteEvery(c: Context): Int = sp(c).getInt("inviteEvery", 5)
+
+    fun save(c: Context, roomUrl: String, museUrl: String, usageUrl: String, sbUrl: String, sbKey: String, every: Int) {
+        sp(c).edit()
+            .putString("roomUrl", roomUrl.ifBlank { DEFAULT_ROOM_URL })
+            .putString("museUrl", museUrl.ifBlank { DEFAULT_MUSE_URL })
+            .putString("usageUrl", usageUrl.ifBlank { DEFAULT_USAGE_URL })
+            .putString("sbUrl", sbUrl.trim().trimEnd('/'))
+            .putString("sbKey", sbKey.trim())
+            .putInt("inviteEvery", every)
+            .apply()
+    }
+}

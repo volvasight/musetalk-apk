@@ -1,0 +1,125 @@
+package id.volvasight.musetalk
+
+import android.os.Bundle
+import android.text.InputType
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+
+class MainActivity : AppCompatActivity() {
+    private val tags = listOf("akun", "grup", "monitor")
+    private var current = "akun"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(Prefs.themeRes(Prefs.theme(this)))
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        Store.clearOldResults(this)
+
+        current = savedInstanceState?.getString("tab") ?: "akun"
+        val fm = supportFragmentManager
+        if (fm.findFragmentByTag("akun") == null) {
+            fm.beginTransaction()
+                .add(R.id.content, AkunFragment(), "akun")
+                .add(R.id.content, GrupFragment(), "grup")
+                .add(R.id.content, MonitorFragment(), "monitor")
+                .commitNow()
+        }
+        findViewById<View>(R.id.navAkun).setOnClickListener { show("akun") }
+        findViewById<View>(R.id.navGrup).setOnClickListener { show("grup") }
+        findViewById<View>(R.id.navMonitor).setOnClickListener { show("monitor") }
+        show(current)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val g = fm.findFragmentByTag("grup") as? GrupFragment
+                when {
+                    current == "grup" && g?.goBack() == true -> Unit
+                    current != "akun" -> show("akun")
+                    else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
+                }
+            }
+        })
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("tab", current)
+    }
+
+    fun show(tag: String) {
+        current = tag
+        val fm = supportFragmentManager
+        val tx = fm.beginTransaction()
+        tags.forEach { t -> fm.findFragmentByTag(t)?.let { f: Fragment -> if (t == tag) tx.show(f) else tx.hide(f) } }
+        tx.commitAllowingStateLoss()
+        val ids = mapOf("akun" to R.id.navAkun, "grup" to R.id.navGrup, "monitor" to R.id.navMonitor)
+        ids.forEach { (t, id) ->
+            val v = findViewById<TextView>(id)
+            val sel = t == tag
+            v.setBackgroundResource(if (sel) R.drawable.bg_nav_selected else 0)
+            v.setTextColor(Ui.attr(this, if (sel) R.attr.mtNavTextSelected else R.attr.mtNavText))
+        }
+    }
+
+    fun grup(): GrupFragment? = supportFragmentManager.findFragmentByTag("grup") as? GrupFragment
+
+    fun openSettings() {
+        val pad = Ui.dp(this, 20)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, Ui.dp(this@MainActivity, 8), pad, 0) }
+        fun label(t: String) = TextView(this).apply { text = t; textSize = 13f; setPadding(0, Ui.dp(this@MainActivity, 12), 0, 2) }
+        fun field(v: String, hint: String, secret: Boolean = false) = EditText(this).apply {
+            setText(v); this.hint = hint; textSize = 14f
+            inputType = if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                        else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val themeGroup = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val rKrem = RadioButton(this).apply { text = "Krem"; id = View.generateViewId() }
+        val rAmoled = RadioButton(this).apply { text = "AMOLED"; id = View.generateViewId() }
+        themeGroup.addView(rKrem); themeGroup.addView(rAmoled)
+        themeGroup.check(if (Prefs.theme(this) == "amoled") rAmoled.id else rKrem.id)
+        val room = field(Prefs.roomUrl(this), Prefs.DEFAULT_ROOM_URL)
+        val sbUrl = field(Prefs.sbUrl(this), "https://xxxx.supabase.co")
+        val sbKey = field(Prefs.sbKey(this), "sb_publishable_…", secret = true)
+        val usage = field(Prefs.usageUrl(this), Prefs.DEFAULT_USAGE_URL)
+        val every = field(Prefs.inviteEvery(this).toString(), "5").apply { inputType = InputType.TYPE_CLASS_NUMBER }
+
+        box.addView(label("Tema")); box.addView(themeGroup)
+        box.addView(label("Alamat web grup")); box.addView(room)
+        box.addView(label("Supabase URL (untuk tombol Gabungkan ke grup)")); box.addView(sbUrl)
+        box.addView(label("Supabase publishable key, cuma disimpan di HP ini")); box.addView(sbKey)
+        box.addView(label("Halaman pemakaian/kuota muse.ai")); box.addView(usage)
+        box.addView(label("Interval cek ruangan di undangan (menit: 1/5/15/30/60)")); box.addView(every)
+        box.addView(TextView(this).apply {
+            textSize = 12f
+            text = "Kunci Supabase jangan pakai service_role/secret. Siapa pun yang pegang kunci ini bisa baca semua pesan ruangan."
+            setPadding(0, Ui.dp(this@MainActivity, 10), 0, 0)
+        })
+        val scroll = androidx.core.widget.NestedScrollView(this).apply { addView(box) }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Pengaturan")
+            .setView(scroll)
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Simpan") { _, _ ->
+                val key = sbKey.text.toString()
+                if (key.startsWith("sb_secret_") || key.contains("service_role")) {
+                    MaterialAlertDialogBuilder(this).setMessage("Itu kunci rahasia (secret/service_role). Pakai publishable/anon key aja.").setPositiveButton("Oke", null).show()
+                    return@setPositiveButton
+                }
+                Prefs.save(this, room.text.toString().trim(), Prefs.museUrl(this), usage.text.toString().trim(),
+                    sbUrl.text.toString(), key, every.text.toString().toIntOrNull() ?: 5)
+                val newTheme = if (themeGroup.checkedRadioButtonId == rAmoled.id) "amoled" else "krem"
+                if (newTheme != Prefs.theme(this)) { Prefs.setTheme(this, newTheme); recreate() }
+                else grup()?.reloadIfUrlChanged()
+            }
+            .show()
+    }
+}
