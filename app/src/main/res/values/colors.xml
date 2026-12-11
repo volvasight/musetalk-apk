@@ -16,4 +16,5 @@
     <color name="amoled_muted">#9A9FAD</color>
     <color name="violet">#A693FF</color>
     <color name="white">#FFFFFF</color>
+    <color name="icon_bg">#F4F1FB</color>
 </resources>
