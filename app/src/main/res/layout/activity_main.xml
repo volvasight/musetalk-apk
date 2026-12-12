@@ -36,6 +36,11 @@
             android:text="Grup" />
 
         <TextView
+            android:id="@+id/navTugas"
+            style="@style/MtNavItem"
+            android:text="Tugas" />
+
+        <TextView
             android:id="@+id/navMonitor"
             style="@style/MtNavItem"
             android:text="Monitor" />
