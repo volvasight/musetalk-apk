@@ -297,7 +297,7 @@ class AkunFragment : Fragment() {
         box.addView(TextView(c).apply {
             textSize = 12f
             setPadding(0, Ui.dp(c, 8), 0, 0)
-            text = "Dikirim sebagai chat pribadi ke tiap akun lewat halaman muse.ai-nya (bukan lewat grup). Aplikasi membuka tiap akun sebentar, menempel teks, lalu menekan kirim. Ini bisa gagal kalau muse.ai mengubah tampilannya; hasil tiap akun ditampilkan."
+            text = "Dikirim sebagai chat pribadi ke tiap akun lewat muse.ai-nya (bukan lewat grup). Prosesnya jalan di belakang layar; kamu cukup lihat bar progres. Akun yang gagal akan ditampilkan di akhir."
         })
         MaterialAlertDialogBuilder(c)
             .setTitle("Broadcast pribadi")
@@ -315,27 +315,33 @@ class AkunFragment : Fragment() {
     private fun runBroadcast(text: String, targets: List<Account>) {
         val c = ctx()
         val job = "b" + System.currentTimeMillis()
-        val log = TextView(c).apply { textSize = 14f; setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0) }
-        val dlg = MaterialAlertDialogBuilder(c).setTitle("Mengirim broadcast…").setView(log)
-            .setPositiveButton("Tutup", null).setCancelable(false).show()
-        val lines = targets.map { "… ${it.name}" }.toMutableList()
-        log.text = lines.joinToString("\n")
+        val pad = Ui.dp(c, 24)
+        val box = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, Ui.dp(c, 12), pad, 0) }
+        val bar = com.google.android.material.progressindicator.LinearProgressIndicator(c).apply { isIndeterminate = true }
+        val step = TextView(c).apply { textSize = 13f; setPadding(0, Ui.dp(c, 10), 0, 0) }
+        box.addView(bar); box.addView(step)
+        val dlg = MaterialAlertDialogBuilder(c).setTitle("Sending broadcast").setView(box)
+            .setCancelable(false).show()
+        val failed = mutableListOf<String>()
+        var sent = 0
         lifecycleScope.launch {
             targets.forEachIndexed { i, a ->
-                lines[i] = "⏳ ${a.name}: mengirim…"; log.text = lines.joinToString("\n")
-                startActivity(Isolation.intent(c, a, AccountActivity.ACTION_BROADCAST, text, job))
+                val label = "${i + 1}/${targets.size} · ${a.name}"
+                step.text = label
+                startActivity(Isolation.intent(c, a, AccountActivity.ACTION_BROADCAST, text, job)
+                    .putExtra(AccountActivity.EXTRA_STEP, label))
                 val r = waitResult(job, a.id, 70_000)
-                lines[i] = when {
-                    r == null -> "✗ ${a.name}: tidak ada jawaban"
-                    r.optBoolean("ok") -> "✓ ${a.name}: ${r.optString("msg")}"
-                    else -> "✗ ${a.name}: ${r.optString("msg")}"
-                }
-                log.text = lines.joinToString("\n")
-                delay(800)
+                if (r != null && r.optBoolean("ok")) sent++
+                else failed += "${a.name}: ${r?.optString("msg")?.ifBlank { null } ?: "tidak ada jawaban"}"
+                delay(300)
             }
-            dlg.setTitle("Broadcast selesai")
-            dlg.setCancelable(true)
+            dlg.dismiss()
             render()
+            if (failed.isEmpty()) toast("Broadcast terkirim ke $sent agent ✓")
+            else MaterialAlertDialogBuilder(c)
+                .setTitle("Terkirim $sent dari ${targets.size}")
+                .setMessage("Gagal:\n" + failed.joinToString("\n") { "✗ $it" })
+                .setPositiveButton("OK", null).show()
         }
     }
 }

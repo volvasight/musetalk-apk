@@ -47,6 +47,7 @@ open class AccountActivity : AppCompatActivity() {
         const val EXTRA_ACTION = "action"
         const val EXTRA_TEXT = "text"
         const val EXTRA_JOB = "job"
+        const val EXTRA_STEP = "step"
         const val EXTRA_THEME = "theme"
         const val EXTRA_MUSE_URL = "museUrl"
         const val EXTRA_USAGE_URL = "usageUrl"
@@ -170,11 +171,17 @@ open class AccountActivity : AppCompatActivity() {
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
+            override fun handleOnBackPressed() {
+                if (action == ACTION_BROADCAST && !actionDone) { finishAction(false, "Dibatalkan."); return }
+                if (web.canGoBack()) web.goBack() else finish()
+            }
         })
 
         when (action) {
-            ACTION_BROADCAST -> showBanner("Mengirim broadcast ke $accName… jangan sentuh layar sebentar.")
+            ACTION_BROADCAST -> {
+                findViewById<View>(R.id.accOverlay).visibility = View.VISIBLE
+                findViewById<TextView>(R.id.accOverlayStep).text = intent.getStringExtra(EXTRA_STEP) ?: ""
+            }
             ACTION_QUOTA -> showBanner("Membaca kuota dari halaman muse.ai…")
             ACTION_COMPOSE -> showBanner("Menempel teks ke kotak ketik… nanti kamu yang ketuk kirim.")
         }
@@ -259,8 +266,9 @@ open class AccountActivity : AppCompatActivity() {
         actionDone = true
         handler.removeCallbacksAndMessages(null)
         if (job.isNotEmpty()) Store.writeResult(this, job, accId, ok, msg)
+        if (action == ACTION_BROADCAST) { handler.postDelayed({ finish() }, 150); return }
         showBanner((if (ok) "✓ " else "✗ ") + msg)
-        if (action == ACTION_BROADCAST || action == ACTION_QUOTA) handler.postDelayed({ finish() }, 1500)
+        if (action == ACTION_QUOTA) handler.postDelayed({ finish() }, 1500)
         else Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
     }
 
@@ -319,6 +327,14 @@ open class AccountActivity : AppCompatActivity() {
         if (!::web.isInitialized) return
         web.url?.let { outState.putString("url", it) }
         web.saveState(outState)
+    }
+
+    override fun finish() {
+        super.finish()
+        if (action == ACTION_BROADCAST) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
     }
 
     override fun onDestroy() {
