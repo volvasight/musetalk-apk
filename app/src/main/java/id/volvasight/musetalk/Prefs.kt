@@ -7,7 +7,8 @@ object Prefs {
     private const val FILE = "musetalk_prefs"
     const val DEFAULT_ROOM_URL = "https://volvasight.github.io/musetalk-bridge/"
     const val DEFAULT_MUSE_URL = "https://www.muse.ai/"
-    const val DEFAULT_USAGE_URL = "https://www.muse.ai/settings"
+    const val DEFAULT_USAGE_URL = "https://www.muse.ai/subscriptions"
+    private val OLD_USAGE_URLS = setOf("https://www.muse.ai/settings", "https://muse.ai/settings")
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -18,7 +19,10 @@ object Prefs {
 
     fun roomUrl(c: Context): String = sp(c).getString("roomUrl", DEFAULT_ROOM_URL) ?: DEFAULT_ROOM_URL
     fun museUrl(c: Context): String = sp(c).getString("museUrl", DEFAULT_MUSE_URL) ?: DEFAULT_MUSE_URL
-    fun usageUrl(c: Context): String = sp(c).getString("usageUrl", DEFAULT_USAGE_URL) ?: DEFAULT_USAGE_URL
+    fun usageUrl(c: Context): String {
+        val u = sp(c).getString("usageUrl", DEFAULT_USAGE_URL) ?: DEFAULT_USAGE_URL
+        return if (u.isBlank() || u.trimEnd('/') in OLD_USAGE_URLS) DEFAULT_USAGE_URL else u
+    }
     fun sbUrl(c: Context): String = sp(c).getString("sbUrl", "") ?: ""
     fun sbKey(c: Context): String = sp(c).getString("sbKey", "") ?: ""
     fun inviteEvery(c: Context): Int = sp(c).getInt("inviteEvery", 5)

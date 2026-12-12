@@ -94,9 +94,9 @@ object MuseJs {
     val quota: String = """
     (function(){try{
       var t=(document.body&&document.body.innerText)||'';
-      var pct=[];var re=/(\d{1,3}(?:[.,]\d+)?)\s*%\s*(?:used|terpakai|digunakan|dipakai)/gi;var m;
-      while((m=re.exec(t))&&pct.length<4){pct.push(parseFloat(m[1].replace(',','.')));}
-      var reset=null;var rm=/(?:reset|diatur ulang|direset)[^\n]{0,60}?(\d{1,2}\s+[A-Za-z]{3,9}(?:\s+\d{4})?)/i.exec(t);if(rm)reset=rm[1];
+      var pct=[];var res=[/(\d{1,3}(?:[.,]\d+)?)\s*%\s*(?:used|terpakai|digunakan|dipakai|of\b)/gi,/(?:usage|pemakaian|penggunaan|weekly|mingguan)[^\n%]{0,40}?(\d{1,3}(?:[.,]\d+)?)\s*%/gi];
+      for(var k=0;k<res.length&&pct.length===0;k++){var re=res[k];var m;while((m=re.exec(t))&&pct.length<4){pct.push(parseFloat(m[1].replace(',','.')));}}
+      var reset=null;var rm=/(?:reset|diatur ulang|direset)[^\n]{0,60}?(\d{1,2}\s+[A-Za-z]{3,9}(?:\s+\d{4})?|[A-Za-z]{3,9}\s+\d{1,2})/i.exec(t);if(rm)reset=rm[1];
       var left=null;var lm=/sisa\s*([\d.,]+\s*[KMB]?)\s*token/i.exec(t)||/([\d.,]+\s*[KMB]?)\s*tokens?\s*(?:left|remaining|tersisa)/i.exec(t);if(lm)left=lm[1];
       var plan=null;var pm=/(paket\s+\w+|free plan|plus plan|pro plan)/i.exec(t);if(pm)plan=pm[1];
       return JSON.stringify({ok:pct.length>0,weekly:pct.length?pct[0]:null,extra:pct.length>1?pct[1]:null,reset:reset,left:left,plan:plan,url:location.href});

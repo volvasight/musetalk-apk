@@ -38,15 +38,62 @@ class AkunFragment : Fragment() {
         inflater.inflate(R.layout.fragment_akun, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.findViewById<TextView>(R.id.headerTitle).text = "Muse Talk"
-        view.findViewById<TextView>(R.id.headerSub).text = "Multi-akun muse.ai · grup agent"
-        view.findViewById<View>(R.id.header).clipToOutline = true
+        compactHeader(view)
         view.findViewById<View>(R.id.headerAction).setOnClickListener { (activity as? MainActivity)?.openSettings() }
         view.findViewById<View>(R.id.fabAdd).setOnClickListener { addAccount() }
         view.findViewById<View>(R.id.btnBroadcast).setOnClickListener { broadcastDialog() }
     }
 
-    override fun onResume() { super.onResume(); handler.post(tick) }
+    /** Akun tab: slim header, title only (no subtitle), small settings button. */
+    private fun compactHeader(view: View) {
+        val c = ctx()
+        val h = view.findViewById<LinearLayout>(R.id.header)
+        h.clipToOutline = true
+        h.minimumHeight = 0
+        h.setPadding(Ui.dp(c, 16), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10))
+        (h.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+            it.setMargins(Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 12), Ui.dp(c, 8)); h.layoutParams = it
+        }
+        view.findViewById<TextView>(R.id.headerTitle).apply { text = "Muse Talk"; textSize = 18f }
+        view.findViewById<TextView>(R.id.headerSub).visibility = View.GONE
+        view.findViewById<TextView>(R.id.headerAction).apply {
+            textSize = 15f
+            layoutParams = layoutParams.apply { width = Ui.dp(c, 34); height = Ui.dp(c, 34) }
+        }
+    }
+
+    /** Quota each agent reports to the room (from its own Muse subscription status). */
+    private var roomStatus: Map<String, org.json.JSONObject> = emptyMap()
+    private var roomFetchedAt = 0L
+    private var roomFetching = false
+
+    private fun refreshRoomStatus() {
+        val c = ctx().applicationContext
+        val url = Prefs.sbUrl(c); val key = Prefs.sbKey(c)
+        if (url.isBlank() || key.isBlank() || roomFetching) return
+        if (System.currentTimeMillis() - roomFetchedAt < 60_000) return
+        roomFetching = true
+        lifecycleScope.launch {
+            val map = withContext(Dispatchers.IO) {
+                try {
+                    val doc = SupabaseRoom(url, key).fetchDoc()
+                    val arr = doc?.optJSONArray("members")
+                    val m = HashMap<String, org.json.JSONObject>()
+                    if (arr != null) for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val st = o.optJSONObject("status") ?: continue
+                        m[o.optString("name").trim().lowercase(Locale.ROOT)] = st
+                    }
+                    m
+                } catch (_: Exception) { null }
+            }
+            roomFetching = false
+            roomFetchedAt = System.currentTimeMillis()
+            if (map != null) { roomStatus = map; if (isAdded && !isHidden) render() }
+        }
+    }
+
+    override fun onResume() { super.onResume(); roomFetchedAt = 0; handler.post(tick) }
     override fun onPause() { super.onPause(); handler.removeCallbacks(tick) }
     override fun onHiddenChanged(hidden: Boolean) { if (!hidden) render() }
 
@@ -56,6 +103,7 @@ class AkunFragment : Fragment() {
         val v = view ?: return
         val c = ctx()
         val list = Store.accounts(c)
+        refreshRoomStatus()
         val holder = v.findViewById<LinearLayout>(R.id.accountList)
         holder.removeAllViews()
         v.findViewById<View>(R.id.emptyText).visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
@@ -76,33 +124,45 @@ class AkunFragment : Fragment() {
         val accent = Ui.attr(c, R.attr.mtAccent)
         val chipBg = Ui.attr(c, R.attr.mtChipBg)
         val running = Isolation.isRunning(c, a)
-        chips.addView(Ui.chip(c, if (running) "● Sesi Aktif" else "○ Sesi Tidur", accent, chipBg))
-        if (st.optBoolean("hasCookie")) chips.addView(Ui.chip(c, "Cookie Tersimpan", 0xFF4B44C2.toInt(), 0x224B44C2))
-        else chips.addView(Ui.chip(c, "Belum login", Ui.attr(c, R.attr.mtCoral), 0x22D64F6E))
+        fun add(t: String, fg: Int, bg: Int) = chips.addView(Ui.chip(c, t, fg, bg).apply {
+            textSize = 10f; setPadding(Ui.dp(c, 7), Ui.dp(c, 2), Ui.dp(c, 7), Ui.dp(c, 2))
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = Ui.dp(c, 4)
+        })
+        add(if (running) "● Aktif" else "○ Tidur", accent, chipBg)
+        if (st.optBoolean("hasCookie")) add("Login ✓", 0xFF4B44C2.toInt(), 0x224B44C2)
+        else add("Belum login", Ui.attr(c, R.attr.mtCoral), 0x22D64F6E)
         val pss = Isolation.pssKb(c, a)
-        if (pss != null) chips.addView(Ui.chip(c, "RAM ${pss / 1024} MB", accent, chipBg))
-        else if (running) chips.addView(Ui.chip(c, "RAM Aktif", accent, chipBg))
-        if (a.roomMember.isNotEmpty()) chips.addView(Ui.chip(c, "Di grup", 0xFFB4532F.toInt(), 0x33FF9A76))
+        if (pss != null) add("${pss / 1024} MB", accent, chipBg)
+        if (a.roomMember.isNotEmpty() || roomStatus.containsKey(a.name.trim().lowercase(Locale.ROOT))) add("Di grup", 0xFFB4532F.toInt(), 0x33FF9A76)
 
-        val q = st.optJSONObject("quota")
         val quotaText = v.findViewById<TextView>(R.id.quota)
         val bar = v.findViewById<ProgressBar>(R.id.quotaBar)
-        if (q != null && !q.isNull("weekly")) {
+        val rs = roomStatus[(a.roomMember.ifEmpty { a.name }).trim().lowercase(Locale.ROOT)]
+            ?: roomStatus[a.name.trim().lowercase(Locale.ROOT)]
+        val q = st.optJSONObject("quota")
+        val reportedAt = rs?.optString("reportedAt").orEmpty()
+        val pageAt = q?.optLong("syncedAt") ?: 0L
+        val roomMs = try { java.time.Instant.parse(reportedAt).toEpochMilli() } catch (_: Exception) { 0L }
+        if (rs != null && rs.has("quotaWeeklyPct") && roomMs >= pageAt) {
+            val w = rs.optDouble("quotaWeeklyPct", 0.0)
+            var t = "Kuota ${fmt(w)}% terpakai"
+            val r = rs.optString("quotaResetDate")
+            if (r.isNotEmpty()) t += " · reset ${r.takeLast(5).split("-").reversed().joinToString("/")}"
+            quotaText.text = t
+            bar.progress = w.toInt().coerceIn(0, 100)
+        } else if (q != null && !q.isNull("weekly")) {
             val w = q.optDouble("weekly", 0.0)
-            val parts = mutableListOf("Mingguan ${fmt(w)}% terpakai")
-            if (!q.isNull("reset")) parts.add("reset ${q.optString("reset")}")
-            if (!q.isNull("extra")) parts.add("tambahan ${fmt(q.optDouble("extra"))}%")
-            if (!q.isNull("left")) parts.add("sisa ${q.optString("left")} token")
-            quotaText.text = parts.joinToString(" · ") + "\nDibaca dari halaman muse.ai · ${Ui.time(q.optLong("syncedAt"))}"
+            var t = "Kuota ${fmt(w)}% terpakai"
+            if (!q.isNull("reset")) t += " · reset ${q.optString("reset")}"
+            quotaText.text = t
             bar.progress = w.toInt().coerceIn(0, 100)
         } else {
-            quotaText.text = "Belum dibaca. Menu ⋮ → Sinkron kuota."
+            quotaText.text = "Kuota belum dilaporkan"
             bar.progress = 0
         }
 
         val opens = st.optJSONArray("opens")?.length() ?: 0
-        v.findViewById<TextView>(R.id.stats).text =
-            "${opens}x dibuka · ${Ui.duration(st.optLong("totalMs"))}\nmuse.ai · ${Ui.time(st.optLong("lastOpen"))}"
+        v.findViewById<TextView>(R.id.stats).text = "${opens}x · ${Ui.duration(st.optLong("totalMs"))}"
         v.findViewById<View>(R.id.btnOpen).setOnClickListener {
             startActivity(Isolation.intent(c, a, AccountActivity.ACTION_OPEN))
         }

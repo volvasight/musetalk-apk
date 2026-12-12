@@ -172,7 +172,7 @@ open class AccountActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (action == ACTION_BROADCAST && !actionDone) { finishAction(false, "Dibatalkan."); return }
+                if ((action == ACTION_BROADCAST || action == ACTION_QUOTA) && !actionDone) { finishAction(false, "Dibatalkan."); return }
                 if (web.canGoBack()) web.goBack() else finish()
             }
         })
@@ -182,7 +182,11 @@ open class AccountActivity : AppCompatActivity() {
                 findViewById<View>(R.id.accOverlay).visibility = View.VISIBLE
                 findViewById<TextView>(R.id.accOverlayStep).text = intent.getStringExtra(EXTRA_STEP) ?: ""
             }
-            ACTION_QUOTA -> showBanner("Membaca kuota dari halaman muse.ai…")
+            ACTION_QUOTA -> {
+                findViewById<View>(R.id.accOverlay).visibility = View.VISIBLE
+                findViewById<TextView>(R.id.accOverlayTitle).text = "Membaca kuota"
+                findViewById<TextView>(R.id.accOverlayStep).text = intent.getStringExtra(EXTRA_STEP) ?: ""
+            }
             ACTION_COMPOSE -> showBanner("Menempel teks ke kotak ketik… nanti kamu yang ketuk kirim.")
         }
         if (action != ACTION_OPEN && action != ACTION_COMPOSE) {
@@ -223,8 +227,8 @@ open class AccountActivity : AppCompatActivity() {
                 if (r.optBoolean("ok")) {
                     saveQuota(r)
                     finishAction(true, "Kuota terbaca: ${r.opt("weekly")}% mingguan.")
-                } else if (attempt < 3) handler.postDelayed({ runAction(attempt + 1) }, 3000)
-                else finishAction(false, "Angka kuota tidak ketemu di ${web.url}. Buka halaman pemakaian di akun ini lalu pakai menu ⋮ → Sinkron kuota.")
+                } else if (attempt < 6) handler.postDelayed({ runAction(attempt + 1) }, 2500)
+                else finishAction(false, "Angka kuota tidak ketemu di halaman langganan muse.ai.")
             }
             ACTION_COMPOSE, ACTION_BROADCAST -> eval(MuseJs.fill(text)) { r ->
                 if (!r.optBoolean("ok")) {
@@ -266,7 +270,7 @@ open class AccountActivity : AppCompatActivity() {
         actionDone = true
         handler.removeCallbacksAndMessages(null)
         if (job.isNotEmpty()) Store.writeResult(this, job, accId, ok, msg)
-        if (action == ACTION_BROADCAST) { handler.postDelayed({ finish() }, 150); return }
+        if (action == ACTION_BROADCAST || action == ACTION_QUOTA) { handler.postDelayed({ finish() }, 150); return }
         showBanner((if (ok) "✓ " else "✗ ") + msg)
         if (action == ACTION_QUOTA) handler.postDelayed({ finish() }, 1500)
         else Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
@@ -331,7 +335,7 @@ open class AccountActivity : AppCompatActivity() {
 
     override fun finish() {
         super.finish()
-        if (action == ACTION_BROADCAST) {
+        if (action == ACTION_BROADCAST || action == ACTION_QUOTA) {
             @Suppress("DEPRECATION")
             overridePendingTransition(0, 0)
         }
