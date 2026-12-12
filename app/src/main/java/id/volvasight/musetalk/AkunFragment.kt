@@ -44,21 +44,24 @@ class AkunFragment : Fragment() {
         view.findViewById<View>(R.id.btnBroadcast).setOnClickListener { broadcastDialog() }
     }
 
-    /** Akun tab: slim header, title only (no subtitle), small settings button. */
+    /** Akun tab: slim one-line header bar (~48dp): title + small settings button, no subtitle. */
     private fun compactHeader(view: View) {
         val c = ctx()
         val h = view.findViewById<LinearLayout>(R.id.header)
         h.clipToOutline = true
         h.minimumHeight = 0
-        h.setPadding(Ui.dp(c, 16), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10))
+        // The big header background has a 150dp motif layer that forces its height; use the slim one.
+        h.setBackgroundResource(R.drawable.bg_header_slim)
+        h.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 8), 0)
         (h.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
-            it.setMargins(Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 12), Ui.dp(c, 8)); h.layoutParams = it
+            it.height = Ui.dp(c, 48)
+            it.setMargins(Ui.dp(c, 12), Ui.dp(c, 8), Ui.dp(c, 12), Ui.dp(c, 6)); h.layoutParams = it
         }
-        view.findViewById<TextView>(R.id.headerTitle).apply { text = "Muse Talk"; textSize = 18f }
+        view.findViewById<TextView>(R.id.headerTitle).apply { text = "Muse Talk"; textSize = 17f }
         view.findViewById<TextView>(R.id.headerSub).visibility = View.GONE
         view.findViewById<TextView>(R.id.headerAction).apply {
-            textSize = 15f
-            layoutParams = layoutParams.apply { width = Ui.dp(c, 34); height = Ui.dp(c, 34) }
+            textSize = 14f
+            layoutParams = layoutParams.apply { width = Ui.dp(c, 32); height = Ui.dp(c, 32) }
         }
     }
 

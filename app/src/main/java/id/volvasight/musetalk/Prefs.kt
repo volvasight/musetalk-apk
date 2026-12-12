@@ -18,6 +18,12 @@ object Prefs {
         if (theme == "amoled") R.style.Theme_MuseTalk_Amoled else R.style.Theme_MuseTalk_Krem
 
     fun roomUrl(c: Context): String = sp(c).getString("roomUrl", DEFAULT_ROOM_URL) ?: DEFAULT_ROOM_URL
+    /** Room URL as the APK loads it: ?app=1 (web hides its own Tugas entries), plus an optional view (e.g. "tugas"). */
+    fun appRoomUrl(c: Context, view: String? = null): String {
+        val b = android.net.Uri.parse(roomUrl(c)).buildUpon().appendQueryParameter("app", "1")
+        if (view != null) b.appendQueryParameter("view", view)
+        return b.build().toString()
+    }
     fun museUrl(c: Context): String = sp(c).getString("museUrl", DEFAULT_MUSE_URL) ?: DEFAULT_MUSE_URL
     fun usageUrl(c: Context): String {
         val u = sp(c).getString("usageUrl", DEFAULT_USAGE_URL) ?: DEFAULT_USAGE_URL

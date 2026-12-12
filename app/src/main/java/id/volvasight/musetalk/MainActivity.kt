@@ -15,7 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 class MainActivity : AppCompatActivity() {
-    private val tags = listOf("akun", "grup", "monitor")
+    private val tags = listOf("akun", "grup", "tugas", "monitor")
     private var current = "akun"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,11 +31,16 @@ class MainActivity : AppCompatActivity() {
             fm.beginTransaction()
                 .add(R.id.content, AkunFragment(), "akun")
                 .add(R.id.content, GrupFragment(), "grup")
+                .add(R.id.content, TugasFragment(), "tugas")
                 .add(R.id.content, MonitorFragment(), "monitor")
                 .commitNow()
+        } else if (fm.findFragmentByTag("tugas") == null) {
+            // Restored from a pre-1.0.8 state that had no Tugas tab.
+            fm.beginTransaction().add(R.id.content, TugasFragment(), "tugas").commitNow()
         }
         findViewById<View>(R.id.navAkun).setOnClickListener { show("akun") }
         findViewById<View>(R.id.navGrup).setOnClickListener { show("grup") }
+        findViewById<View>(R.id.navTugas).setOnClickListener { show("tugas") }
         findViewById<View>(R.id.navMonitor).setOnClickListener { show("monitor") }
         show(current)
         if (savedInstanceState == null) Updater.autoCheck(this, lifecycleScope)
@@ -63,7 +68,7 @@ class MainActivity : AppCompatActivity() {
         val tx = fm.beginTransaction()
         tags.forEach { t -> fm.findFragmentByTag(t)?.let { f: Fragment -> if (t == tag) tx.show(f) else tx.hide(f) } }
         tx.commitAllowingStateLoss()
-        val ids = mapOf("akun" to R.id.navAkun, "grup" to R.id.navGrup, "monitor" to R.id.navMonitor)
+        val ids = mapOf("akun" to R.id.navAkun, "grup" to R.id.navGrup, "tugas" to R.id.navTugas, "monitor" to R.id.navMonitor)
         ids.forEach { (t, id) ->
             val v = findViewById<TextView>(id)
             val sel = t == tag
@@ -73,6 +78,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun grup(): GrupFragment? = supportFragmentManager.findFragmentByTag("grup") as? GrupFragment
+    fun tugas(): TugasFragment? = supportFragmentManager.findFragmentByTag("tugas") as? TugasFragment
 
     fun openSettings() {
         val pad = Ui.dp(this, 20)
@@ -123,7 +129,7 @@ class MainActivity : AppCompatActivity() {
                     sbUrl.text.toString(), key, every.text.toString().toIntOrNull() ?: 5)
                 val newTheme = if (themeGroup.checkedRadioButtonId == rAmoled.id) "amoled" else "krem"
                 if (newTheme != Prefs.theme(this)) { Prefs.setTheme(this, newTheme); recreate() }
-                else grup()?.reloadIfUrlChanged()
+                else { grup()?.reloadIfUrlChanged(); tugas()?.reloadIfUrlChanged() }
             }
             .show()
     }

@@ -97,7 +97,7 @@ class GrupFragment : Fragment() {
 
     private fun load() {
         loadedUrl = Prefs.roomUrl(requireContext())
-        web?.loadUrl(loadedUrl)
+        web?.loadUrl(Prefs.appRoomUrl(requireContext()))
     }
 
     fun reloadIfUrlChanged() { if (Prefs.roomUrl(requireContext()) != loadedUrl) load() }
