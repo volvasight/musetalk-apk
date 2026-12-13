@@ -1,8 +1,11 @@
 package id.volvasight.musetalk
 
+import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -11,6 +14,8 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
@@ -43,6 +48,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.navTugas).setOnClickListener { show("tugas") }
         findViewById<View>(R.id.navMonitor).setOnClickListener { show("monitor") }
         show(current)
+        hideNavBarWhenKeyboardOpen()
         if (savedInstanceState == null) Updater.autoCheck(this, lifecycleScope)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -74,6 +80,58 @@ class MainActivity : AppCompatActivity() {
             val sel = t == tag
             v.setBackgroundResource(if (sel) R.drawable.bg_nav_selected else 0)
             v.setTextColor(Ui.attr(this, if (sel) R.attr.mtNavTextSelected else R.attr.mtNavText))
+        }
+    }
+
+    private var keyboardOpen = false
+
+    /**
+     * adjustResize shrinks the window when the keyboard opens, which used to
+     * leave the bottom navbar floating right above the keyboard. While the
+     * IME is visible, hide the navbar and drop the content's bottom margin so
+     * the composer sits directly above the keyboard; restore both after.
+     * Applies to every tab (Akun/Grup/Tugas/Monitor).
+     */
+    private fun hideNavBarWhenKeyboardOpen() {
+        val root = findViewById<View>(R.id.root)
+        val navBar = findViewById<View>(R.id.navBar)
+        val content = findViewById<View>(R.id.content)
+        val navSpace = Ui.dp(this, 92)
+        fun apply(open: Boolean) {
+            if (open == keyboardOpen) return
+            keyboardOpen = open
+            val lp = content.layoutParams as ViewGroup.MarginLayoutParams
+            lp.bottomMargin = if (open) 0 else navSpace
+            content.layoutParams = lp
+            if (open) {
+                navBar.animate().cancel()
+                navBar.animate().alpha(0f).translationY(Ui.dp(this, 24).toFloat())
+                    .setDuration(150)
+                    .withEndAction { if (keyboardOpen) navBar.visibility = View.GONE }
+                    .start()
+            } else {
+                navBar.animate().cancel()
+                navBar.visibility = View.VISIBLE
+                navBar.alpha = 0f
+                navBar.translationY = Ui.dp(this, 24).toFloat()
+                navBar.animate().alpha(1f).translationY(0f).setDuration(150).start()
+            }
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                apply(insets.isVisible(WindowInsetsCompat.Type.ime()) ||
+                    insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > 0)
+            }
+            insets
+        }
+        if (Build.VERSION.SDK_INT < 30) {
+            // Pre-API-30 has no IME inset type: infer from the visible frame.
+            root.viewTreeObserver.addOnGlobalLayoutListener {
+                val rect = Rect()
+                root.getWindowVisibleDisplayFrame(rect)
+                val hidden = root.rootView.height - rect.bottom
+                apply(hidden > root.rootView.height * 0.15)
+            }
         }
     }
 

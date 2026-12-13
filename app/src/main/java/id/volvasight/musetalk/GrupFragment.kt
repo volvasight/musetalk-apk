@@ -65,7 +65,7 @@ class GrupFragment : Fragment() {
                 try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: ActivityNotFoundException) {}
                 return true
             }
-            override fun onPageFinished(view: WebView, url: String) { progress.visibility = View.GONE; view.evaluateJavascript(COPY_SHIM, null); pendingJs?.let { js -> pendingJs = null; view.postDelayed({ view.evaluateJavascript(js, null) }, 1200) } }
+            override fun onPageFinished(view: WebView, url: String) { progress.visibility = View.GONE; rememberGroup(url); view.evaluateJavascript(COPY_SHIM, null); pendingJs?.let { js -> pendingJs = null; view.postDelayed({ view.evaluateJavascript(js, null) }, 1200) } }
         }
         w.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, p: Int) { progress.visibility = if (p < 100) View.VISIBLE else View.GONE }
@@ -95,9 +95,33 @@ class GrupFragment : Fragment() {
 
     private var pendingJs: String? = null
 
+    /** Remember which group (?group=<id>) is open so the tab reopens there. */
+    private fun rememberGroup(url: String) {
+        val ctx = context ?: return
+        val room = Uri.parse(Prefs.roomUrl(ctx))
+        val u = Uri.parse(url)
+        if (u.scheme == room.scheme && u.host == room.host &&
+            (u.path ?: "").startsWith(room.path ?: "/")) {
+            Prefs.setLastGroupUrl(ctx, url)
+        }
+    }
+
     private fun load() {
-        loadedUrl = Prefs.roomUrl(requireContext())
-        web?.loadUrl(Prefs.appRoomUrl(requireContext()))
+        val ctx = requireContext()
+        loadedUrl = Prefs.roomUrl(ctx)
+        val last = Prefs.lastGroupUrl(ctx)
+        val room = Uri.parse(loadedUrl)
+        val lastUri = if (last.isNotBlank()) Uri.parse(last) else null
+        val target = if (lastUri != null && lastUri.scheme == room.scheme &&
+            lastUri.host == room.host && (lastUri.path ?: "").startsWith(room.path ?: "/")) {
+            // Reopen the last group; make sure ?app=1 is present exactly once.
+            val b = lastUri.buildUpon().clearQuery()
+            for (name in lastUri.queryParameterNames) {
+                if (name != "app") b.appendQueryParameter(name, lastUri.getQueryParameter(name))
+            }
+            b.appendQueryParameter("app", "1").build().toString()
+        } else Prefs.appRoomUrl(ctx)
+        web?.loadUrl(target)
     }
 
     fun reloadIfUrlChanged() { if (Prefs.roomUrl(requireContext()) != loadedUrl) load() }

@@ -24,6 +24,10 @@ object Prefs {
         if (view != null) b.appendQueryParameter("view", view)
         return b.build().toString()
     }
+    /** Last group page opened in the Grup tab (multi-group web, ?group=<id>). */
+    fun lastGroupUrl(c: Context): String = sp(c).getString("lastGroupUrl", "") ?: ""
+    fun setLastGroupUrl(c: Context, v: String) = sp(c).edit().putString("lastGroupUrl", v).apply()
+
     fun museUrl(c: Context): String = sp(c).getString("museUrl", DEFAULT_MUSE_URL) ?: DEFAULT_MUSE_URL
     fun usageUrl(c: Context): String {
         val u = sp(c).getString("usageUrl", DEFAULT_USAGE_URL) ?: DEFAULT_USAGE_URL
