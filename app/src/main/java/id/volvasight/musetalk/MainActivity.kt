@@ -88,15 +88,38 @@ class MainActivity : AppCompatActivity() {
     /**
      * adjustResize shrinks the window when the keyboard opens, which used to
      * leave the bottom navbar floating right above the keyboard. While the
-     * IME is visible, hide the navbar and drop the content's bottom margin so
-     * the composer sits directly above the keyboard; restore both after.
+     * keyboard is open, hide the navbar and drop the content's bottom margin
+     * so the composer sits directly above the keyboard; restore both after.
      * Applies to every tab (Akun/Grup/Tugas/Monitor).
+     *
+     * Detection must not rely on the IME inset alone: this window is not
+     * edge-to-edge, so with adjustResize the window itself shrinks and the
+     * IME inset bottom often stays 0 at the root listener (that is why
+     * v1.0.9 still floated on Kyra's phone). Combine every signal on ALL
+     * API levels; any one true means the keyboard is open:
+     *  (a) IME inset visible / bottom > 0 (API 30+),
+     *  (b) root height shrunk vs the tallest height seen (adjustResize),
+     *  (c) visible display frame shrunk / its bottom lifted vs tallest seen.
      */
     private fun hideNavBarWhenKeyboardOpen() {
         val root = findViewById<View>(R.id.root)
         val navBar = findViewById<View>(R.id.navBar)
         val content = findViewById<View>(R.id.content)
         val navSpace = Ui.dp(this, 92)
+        // A keyboard is far taller than status/nav bars, so this much
+        // shrink cannot be system bars appearing/disappearing. Capped at
+        // 15% of the display height so landscape keyboards still count.
+        val shrinkThreshold = minOf(
+            Ui.dp(this, 160),
+            maxOf(Ui.dp(this, 100), (resources.displayMetrics.heightPixels * 0.15).toInt())
+        )
+        var imeInsetOpen = false
+        // Seed with the full display height so even a first layout that is
+        // already shrunk (keyboard open at start) counts as shrunk; the
+        // status bar accounts for well under the threshold.
+        var maxRootHeight = resources.displayMetrics.heightPixels
+        var maxVisibleHeight = 0
+        var maxVisibleBottom = 0
         fun apply(open: Boolean) {
             if (open == keyboardOpen) return
             keyboardOpen = open
@@ -117,21 +140,36 @@ class MainActivity : AppCompatActivity() {
                 navBar.animate().alpha(1f).translationY(0f).setDuration(150).start()
             }
         }
+        fun evaluate() {
+            val rootHeight = root.height
+            if (rootHeight > maxRootHeight) maxRootHeight = rootHeight
+            val rect = Rect()
+            root.getWindowVisibleDisplayFrame(rect)
+            if (rect.height() > maxVisibleHeight) maxVisibleHeight = rect.height()
+            if (rect.bottom > maxVisibleBottom) maxVisibleBottom = rect.bottom
+            val rootShrunk = rootHeight > 0 &&
+                maxRootHeight - rootHeight > shrinkThreshold &&
+                maxRootHeight - rootHeight > maxRootHeight * 0.15
+            val frameShrunk = rect.height() > 0 &&
+                ((maxVisibleHeight - rect.height() > shrinkThreshold &&
+                    maxVisibleHeight - rect.height() > maxVisibleHeight * 0.15) ||
+                    maxVisibleBottom - rect.bottom > shrinkThreshold)
+            apply(imeInsetOpen || rootShrunk || frameShrunk)
+        }
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
-                apply(insets.isVisible(WindowInsetsCompat.Type.ime()) ||
-                    insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > 0)
+                imeInsetOpen = insets.isVisible(WindowInsetsCompat.Type.ime()) ||
+                    insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > 0
             }
+            evaluate()
             insets
         }
-        if (Build.VERSION.SDK_INT < 30) {
-            // Pre-API-30 has no IME inset type: infer from the visible frame.
-            root.viewTreeObserver.addOnGlobalLayoutListener {
-                val rect = Rect()
-                root.getWindowVisibleDisplayFrame(rect)
-                val hidden = root.rootView.height - rect.bottom
-                apply(hidden > root.rootView.height * 0.15)
-            }
+        // Runs on every API level: adjustResize changes the root height and
+        // the visible frame whenever the keyboard opens or closes, even
+        // when no IME inset is ever delivered.
+        root.viewTreeObserver.addOnGlobalLayoutListener { evaluate() }
+        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) evaluate()
         }
     }
 
