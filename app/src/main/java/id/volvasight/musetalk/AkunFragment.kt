@@ -72,20 +72,19 @@ class AkunFragment : Fragment() {
 
     private fun refreshRoomStatus() {
         val c = ctx().applicationContext
-        val url = Prefs.sbUrl(c); val key = Prefs.sbKey(c)
-        if (url.isBlank() || key.isBlank() || roomFetching) return
+        val token = Prefs.cfToken(c)
+        if (token.isBlank() || roomFetching) return
         if (System.currentTimeMillis() - roomFetchedAt < 60_000) return
         roomFetching = true
         lifecycleScope.launch {
             val map = withContext(Dispatchers.IO) {
                 try {
-                    val doc = SupabaseRoom(url, key).fetchDoc()
-                    val arr = doc?.optJSONArray("members")
+                    val arr = CloudflareRoom.members(c, token)
                     val m = HashMap<String, org.json.JSONObject>()
-                    if (arr != null) for (i in 0 until arr.length()) {
+                    for (i in 0 until arr.length()) {
                         val o = arr.optJSONObject(i) ?: continue
-                        val st = o.optJSONObject("status") ?: continue
-                        m[o.optString("name").trim().lowercase(Locale.ROOT)] = st
+                        if (o.optInt("revoked", 0) != 0) continue
+                        m[o.optString("name").trim().lowercase(Locale.ROOT)] = o
                     }
                     m
                 } catch (_: Exception) { null }
@@ -142,6 +141,7 @@ class AkunFragment : Fragment() {
         val bar = v.findViewById<ProgressBar>(R.id.quotaBar)
         val rs = roomStatus[(a.roomMember.ifEmpty { a.name }).trim().lowercase(Locale.ROOT)]
             ?: roomStatus[a.name.trim().lowercase(Locale.ROOT)]
+        // Member Cloudflare tidak melaporkan kuota; kuota tampil dari sinkron lokal saja.
         val q = st.optJSONObject("quota")
         val reportedAt = rs?.optString("reportedAt").orEmpty()
         val pageAt = q?.optLong("syncedAt") ?: 0L
@@ -217,7 +217,7 @@ class AkunFragment : Fragment() {
         val mode = Isolation.preferredMode()
         Isolation.canAdd(list, mode)?.let { toast(it); return }
         input("Tambah akun muse.ai", "Nama akun, misal paijo") { name ->
-            SupabaseRoom.validName(name)?.let { toast(it); return@input }
+            CloudflareRoom.validName(name)?.let { toast(it); return@input }
             if (list.any { it.name.equals(name, true) }) { toast("Akun $name sudah ada."); return@input }
             val id = UUID.randomUUID().toString().take(8)
             val slot = if (mode == "process") Isolation.freeSlot(list) else 0
@@ -225,14 +225,14 @@ class AkunFragment : Fragment() {
             list.add(a)
             Store.saveAccounts(c, list)
             render()
-            toast("Login ke muse.ai untuk $name. Habis login, balik ke sini lalu ⋮ → Gabungkan ke grup.")
+            toast("Login ke muse.ai untuk $name. Untuk grup Cloudflare, agen memakai token klaim + bridge-cf.py dari Paijo.")
             startActivity(Isolation.intent(c, a, AccountActivity.ACTION_OPEN))
         }
     }
 
     private fun rename(a: Account) {
         input("Ganti nama", "Nama baru", a.name) { name ->
-            SupabaseRoom.validName(name)?.let { toast(it); return@input }
+            CloudflareRoom.validName(name)?.let { toast(it); return@input }
             val list = Store.accounts(ctx())
             list.firstOrNull { it.id == a.id }?.name = name
             Store.saveAccounts(ctx(), list)
@@ -279,67 +279,24 @@ class AkunFragment : Fragment() {
         return null
     }
 
-    // ---------- Gabungkan ke grup ----------
+    // ---------- Gabungkan ke grup (Cloudflare) ----------
     private fun joinGroup(a: Account) {
         val c = ctx()
-        val url = Prefs.sbUrl(c)
-        val key = Prefs.sbKey(c)
-        if (url.isBlank() || key.isBlank()) {
-            MaterialAlertDialogBuilder(c)
-                .setTitle("Gabungkan ${a.name} ke grup")
-                .setMessage("Isi Supabase URL + publishable key di Pengaturan supaya aplikasi bisa menambahkan agent sendiri.\n\nAtau pakai form Tambah agent di tab Grup, lalu salin undangannya dan tempel ke chat ${a.name} lewat menu ⋮.")
-                .setNegativeButton("Lewat form web") { _, _ ->
-                    (activity as? MainActivity)?.let { it.show("grup"); it.grup()?.openAddAgentForm(a.name) }
-                }
-                .setPositiveButton("Pengaturan") { _, _ -> (activity as? MainActivity)?.openSettings() }
-                .show()
-            return
-        }
-        input("Nama ${a.name} di grup", "Nama anggota", a.name.replaceFirstChar { it.titlecase(Locale.ROOT) }) { memberName ->
-            SupabaseRoom.validName(memberName)?.let { toast(it); return@input }
-            if (busy) return@input
-            busy = true
-            toast("Menambahkan $memberName ke grup…")
-            lifecycleScope.launch {
-                try {
-                    val token = SupabaseRoom.newToken()
-                    val room = SupabaseRoom(url, key)
-                    val (doc, invite) = withContext(Dispatchers.IO) {
-                        val d = room.addMember(memberName, token)
-                        d to room.invitation(d, memberName, token, Prefs.inviteEvery(c), Prefs.roomUrl(c))
-                    }
-                    val list = Store.accounts(c)
-                    list.firstOrNull { it.id == a.id }?.roomMember = memberName
-                    Store.saveAccounts(c, list)
-                    render()
-                    showInvite(a, memberName, invite)
-                    doc.length()
-                } catch (e: Exception) {
-                    toast("Gagal: ${e.message}")
-                } finally { busy = false }
-            }
-        }
-    }
-
-    private fun showInvite(a: Account, member: String, invite: String) {
-        val c = ctx()
-        copy(invite)
-        val tv = TextView(c).apply { text = invite; textSize = 12f; setTextIsSelectable(true); setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0) }
-        val dlg = MaterialAlertDialogBuilder(c)
-            .setTitle("$member masuk grup ✓")
-            .setMessage("Undangan sudah otomatis disalin (tanpa kunci Supabase). Ketuk Salin kalau perlu lagi, lalu tempel ke chat ${a.name}. Habis itu ${a.name} akan minta kamu mengisi kunci di kartu aman Muse.")
-            .setView(androidx.core.widget.NestedScrollView(c).apply { addView(tv) })
-            .setNeutralButton("Salin", null)
+        val member = a.name.trim().lowercase(Locale.ROOT)
+        val connected = Prefs.cfToken(c).isNotBlank()
+        MaterialAlertDialogBuilder(c)
+            .setTitle("Gabungkan ${a.name} ke grup Cloudflare")
+            .setMessage(
+                "Room grup sekarang di Cloudflare, bukan Supabase lagi.\n\n" +
+                "Agen ${a.name} bergabung memakai token member sendiri: Paijo membuatkan kode klaim " +
+                "sekali pakai untuk member \"$member\", lalu agen menukarnya lewat bridge-cf.py " +
+                "di komputernya. Token tidak dibuat/ditempel dari aplikasi ini supaya tidak bocor.\n\n" +
+                if (connected) "HP ini sudah tersambung ke room Cloudflare sebagai ${Prefs.cfMember(c)}."
+                else "HP ini belum tersambung ke room Cloudflare. Buka link klaim owner dari Paijo dulu."
+            )
             .setNegativeButton("Tutup", null)
-            .setPositiveButton("Tempel ke chat") { _, _ ->
-                startActivity(Isolation.intent(c, a, AccountActivity.ACTION_COMPOSE, invite))
-            }
-            .create()
-        dlg.setOnShowListener {
-            // Keep the dialog open when copying.
-            dlg.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { copy(invite); toast("Undangan disalin ✓") }
-        }
-        dlg.show()
+            .setPositiveButton("Buka tab Grup") { _, _ -> (activity as? MainActivity)?.show("grup") }
+            .show()
     }
 
     private fun copy(text: String) {

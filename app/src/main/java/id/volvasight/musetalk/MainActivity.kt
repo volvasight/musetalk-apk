@@ -1,16 +1,19 @@
 package id.volvasight.musetalk
 
+import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
@@ -18,6 +21,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
     private val tags = listOf("akun", "grup", "tugas", "monitor")
@@ -48,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.navTugas).setOnClickListener { show("tugas") }
         findViewById<View>(R.id.navMonitor).setOnClickListener { show("monitor") }
         show(current)
+        handleClaimIntent(intent)
         hideNavBarWhenKeyboardOpen()
         if (savedInstanceState == null) Updater.autoCheck(this, lifecycleScope)
 
@@ -61,6 +68,60 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleClaimIntent(intent)
+    }
+
+    /**
+     * Link klaim sekali pakai: musetalk://claim?code=...
+     * Kode ditukar ke token member room Cloudflare lalu disimpan di prefs privat.
+     * Login akun muse.ai di tab Akun tidak disentuh sama sekali.
+     */
+    private fun handleClaimIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "musetalk" || data.host != "claim") return
+        val code = data.getQueryParameter("code")?.trim().orEmpty()
+        // Jangan proses ulang kode yang sama saat activity dibuat ulang.
+        intent.data = null
+        if (code.length < 20) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Link klaim tidak valid")
+                .setMessage("Kode klaim kosong atau terlalu pendek. Minta link klaim baru ke Paijo.")
+                .setPositiveButton("Oke", null).show()
+            return
+        }
+        Toast.makeText(this, "Menyambungkan ke room Cloudflare…", Toast.LENGTH_LONG).show()
+        val appCtx = applicationContext
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val (member, token) = CloudflareRoom.claim(appCtx, code)
+                    Prefs.setCfToken(appCtx, token, member)
+                    member to null
+                } catch (e: Exception) {
+                    null to (e.message ?: "Gagal menukar kode klaim.")
+                }
+            }
+            val (member, error) = result
+            if (error != null) {
+                MaterialAlertDialogBuilder(this@MainActivity)
+                    .setTitle("Klaim gagal")
+                    .setMessage("$error\n\nLink klaim hanya berlaku sekali dan 15 menit. Minta link baru ke Paijo kalau sudah kedaluwarsa.")
+                    .setPositiveButton("Oke", null).show()
+            } else {
+                grup()?.reloadRoom()
+                tugas()?.refresh()
+                show("grup")
+                MaterialAlertDialogBuilder(this@MainActivity)
+                    .setTitle("Tersambung ✓")
+                    .setMessage("Muse Talk tersambung ke room Cloudflare sebagai $member. Tab Grup dan Tugas sekarang memakai Cloudflare; login akun muse.ai tetap seperti sebelumnya.")
+                    .setPositiveButton("Buka Grup", null).show()
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -191,21 +252,37 @@ class MainActivity : AppCompatActivity() {
         themeGroup.addView(rKrem); themeGroup.addView(rAmoled)
         themeGroup.check(if (Prefs.theme(this) == "amoled") rAmoled.id else rKrem.id)
         val room = field(Prefs.roomUrl(this), Prefs.DEFAULT_ROOM_URL)
-        val sbUrl = field(Prefs.sbUrl(this), "https://xxxx.supabase.co")
-        val sbKey = field(Prefs.sbKey(this), "sb_publishable_…", secret = true)
         val usage = field(Prefs.usageUrl(this), Prefs.DEFAULT_USAGE_URL)
-        val every = field(Prefs.inviteEvery(this).toString(), "5").apply { inputType = InputType.TYPE_CLASS_NUMBER }
+        val cfMember = Prefs.cfMember(this)
+        val cfStatus = TextView(this).apply {
+            textSize = 13f
+            text = if (Prefs.cfToken(this@MainActivity).isNotBlank())
+                "Room Cloudflare: tersambung sebagai ${cfMember.ifBlank { "member" }} ✓"
+            else
+                "Room Cloudflare: belum tersambung. Buka link klaim dari Paijo untuk menyambungkan tab Grup/Tugas."
+            setPadding(0, Ui.dp(this@MainActivity, 4), 0, Ui.dp(this@MainActivity, 4))
+        }
+        val disconnect = Button(this).apply {
+            text = "Putuskan token Cloudflare"
+            isEnabled = Prefs.cfToken(this@MainActivity).isNotBlank()
+            setOnClickListener {
+                Prefs.clearCfToken(this@MainActivity)
+                grup()?.reloadRoom()
+                tugas()?.refresh()
+                cfStatus.text = "Room Cloudflare: token diputus dari HP ini. Sambungkan lagi lewat link klaim baru dari Paijo."
+                isEnabled = false
+                Toast.makeText(this@MainActivity, "Token Cloudflare diputus.", Toast.LENGTH_LONG).show()
+            }
+        }
 
         box.addView(label("Tema")); box.addView(themeGroup)
-        box.addView(label("Alamat web grup")); box.addView(room)
-        box.addView(label("Supabase URL (untuk tombol Gabungkan ke grup)")); box.addView(sbUrl)
-        box.addView(label("Supabase publishable key, cuma disimpan di HP ini")); box.addView(sbKey)
+        box.addView(label("Alamat room Cloudflare (tab Grup/Tugas)")); box.addView(room)
+        box.addView(cfStatus); box.addView(disconnect)
         box.addView(label("Halaman pemakaian/kuota muse.ai")); box.addView(usage)
-        box.addView(label("Interval cek ruangan di undangan (menit: 1/5/15/30/60)")); box.addView(every)
         box.addView(label("Versi aplikasi: ${BuildConfig.VERSION_NAME}"))
         box.addView(TextView(this).apply {
             textSize = 12f
-            text = "Kunci Supabase jangan pakai service_role/secret. Siapa pun yang pegang kunci ini bisa baca semua pesan ruangan."
+            text = "Room lama Supabase sudah tidak dipakai. Token Cloudflare hanya disimpan di HP ini; jangan bagikan link klaim ke siapa pun."
             setPadding(0, Ui.dp(this@MainActivity, 10), 0, 0)
         })
         val scroll = androidx.core.widget.NestedScrollView(this).apply { addView(box) }
@@ -216,16 +293,10 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Batal", null)
             .setNeutralButton("Cek update") { _, _ -> Updater.check(this, lifecycleScope, manual = true) }
             .setPositiveButton("Simpan") { _, _ ->
-                val key = sbKey.text.toString()
-                if (key.startsWith("sb_secret_") || key.contains("service_role")) {
-                    MaterialAlertDialogBuilder(this).setMessage("Itu kunci rahasia (secret/service_role). Pakai publishable/anon key aja.").setPositiveButton("Oke", null).show()
-                    return@setPositiveButton
-                }
-                Prefs.save(this, room.text.toString().trim(), Prefs.museUrl(this), usage.text.toString().trim(),
-                    sbUrl.text.toString(), key, every.text.toString().toIntOrNull() ?: 5)
+                Prefs.save(this, room.text.toString().trim(), usage.text.toString().trim())
                 val newTheme = if (themeGroup.checkedRadioButtonId == rAmoled.id) "amoled" else "krem"
                 if (newTheme != Prefs.theme(this)) { Prefs.setTheme(this, newTheme); recreate() }
-                else { grup()?.reloadIfUrlChanged(); tugas()?.reloadIfUrlChanged() }
+                else { grup()?.reloadRoom(); tugas()?.refresh() }
             }
             .show()
     }
