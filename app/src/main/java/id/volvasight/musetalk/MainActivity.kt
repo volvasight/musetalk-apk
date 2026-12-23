@@ -275,9 +275,43 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val claimField = field("", "Kode klaim dari Paijo", secret = true)
+        val connect = Button(this).apply {
+            text = "Sambungkan pakai kode klaim"
+            setOnClickListener {
+                val code = claimField.text.toString().trim()
+                if (code.length < 20) {
+                    Toast.makeText(this@MainActivity, "Kode klaim kosong/terlalu pendek.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                Toast.makeText(this@MainActivity, "Menyambungkan ke room Cloudflare…", Toast.LENGTH_LONG).show()
+                val appCtx = applicationContext
+                lifecycleScope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        try {
+                            val (member, token) = CloudflareRoom.claim(appCtx, code)
+                            Prefs.setCfToken(appCtx, token, member)
+                            member to null
+                        } catch (e: Exception) { null to (e.message ?: "Gagal menukar kode klaim.") }
+                    }
+                    val (member, error) = result
+                    if (error != null) {
+                        MaterialAlertDialogBuilder(this@MainActivity)
+                            .setTitle("Klaim gagal").setMessage(error)
+                            .setPositiveButton("Oke", null).show()
+                    } else {
+                        cfStatus.text = "Room Cloudflare: tersambung sebagai $member ✓"
+                        disconnect.isEnabled = true
+                        grup()?.reloadRoom(); tugas()?.refresh(); show("grup")
+                        Toast.makeText(this@MainActivity, "Tersambung sebagai $member ✓", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
         box.addView(label("Tema")); box.addView(themeGroup)
         box.addView(label("Alamat room Cloudflare (tab Grup/Tugas)")); box.addView(room)
         box.addView(cfStatus); box.addView(disconnect)
+        box.addView(label("Kode klaim sekali pakai (dari Paijo)")); box.addView(claimField); box.addView(connect)
         box.addView(label("Halaman pemakaian/kuota muse.ai")); box.addView(usage)
         box.addView(label("Versi aplikasi: ${BuildConfig.VERSION_NAME}"))
         box.addView(TextView(this).apply {

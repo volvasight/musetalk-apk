@@ -107,7 +107,7 @@ class GrupFragment : Fragment() {
                 Toast.makeText(ctx, "Disalin ✓", Toast.LENGTH_SHORT).show()
             }
         } catch (_: Exception) {}
-        view.findViewById<View>(R.id.grupReload).setOnClickListener { injectedForTokenHash = 0; w.reload() }
+        view.findViewById<View>(R.id.grupReload).setOnClickListener { injectedForTokenHash = 0; w.clearCache(true); load() }
         if (savedInstanceState != null && w.restoreState(savedInstanceState) != null) {
             loadedUrl = Prefs.roomUrl(requireContext())
         } else load()
@@ -126,7 +126,7 @@ class GrupFragment : Fragment() {
         val js = """
           (function(){try{
             var had = localStorage.getItem('mt_token');
-            if(had !== ${JSONObject.quote(token)}) localStorage.setItem('mt_token', ${JSONObject.quote(token)});
+            if(!had) localStorage.setItem('mt_token', ${JSONObject.quote(token)});
             var login = document.getElementById('loginCard');
             var app = document.getElementById('app');
             var loginVisible = !!login && getComputedStyle(login).display !== 'none' &&
