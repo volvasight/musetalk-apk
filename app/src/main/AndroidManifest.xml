@@ -27,6 +27,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Link klaim room Cloudflare sekali pakai: musetalk://claim?code=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="musetalk" android:host="claim" />
+            </intent-filter>
         </activity>
 
         <!-- Account chat in the main process (Multi-Profile mode, or single-account fallback). -->
