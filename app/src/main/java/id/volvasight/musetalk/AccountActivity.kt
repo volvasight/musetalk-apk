@@ -315,7 +315,7 @@ open class AccountActivity : AppCompatActivity() {
         }
         root.addView(b, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END).apply {
             marginEnd = Ui.dp(this@AccountActivity, 14)
-            bottomMargin = Ui.dp(this@AccountActivity, 96) // above the muse.ai composer
+            bottomMargin = Ui.dp(this@AccountActivity, 168) // well above the muse.ai composer + send button (Kyra phone feedback)
         })
         balloon = b
 
