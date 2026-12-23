@@ -126,7 +126,7 @@ class GrupFragment : Fragment() {
         val js = """
           (function(){try{
             var had = localStorage.getItem('mt_token');
-            if(!had) localStorage.setItem('mt_token', ${JSONObject.quote(token)});
+            localStorage.setItem('mt_token', ${JSONObject.quote(token)}); // prefs aplikasi = sumber token resmi (klaim lewat Pengaturan)
             var login = document.getElementById('loginCard');
             var app = document.getElementById('app');
             var loginVisible = !!login && getComputedStyle(login).display !== 'none' &&
