@@ -45,7 +45,7 @@ object Isolation {
     fun canAdd(existing: List<Account>, mode: String): String? = when (mode) {
         "single" -> if (existing.isNotEmpty()) "HP ini (Android 8, WebView lama) cuma bisa 1 akun terisolasi. Update Android System WebView dari Play Store biar bisa banyak akun." else null
         "process" -> if (freeSlot(existing) == 0) "Maksimal $MAX_SLOTS akun." else null
-        else -> if (existing.size >= 20) "Maksimal 20 akun." else null
+        else -> null // profile mode: no app-imposed cap (like Muse Multi); RAM is the limit
     }
 
     fun freeSlot(existing: List<Account>): Int {

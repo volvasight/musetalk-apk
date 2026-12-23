@@ -1,14 +1,19 @@
 package id.volvasight.musetalk
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
@@ -24,6 +29,8 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import org.json.JSONObject
@@ -74,6 +81,8 @@ open class AccountActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var banner: TextView
     private lateinit var sub: TextView
+    private var balloon: TextView? = null
+    private var keyboardOpen = false
     private val handler = Handler(Looper.getMainLooper())
 
     private var accId = ""
@@ -118,6 +127,7 @@ open class AccountActivity : AppCompatActivity() {
         banner = findViewById(R.id.accBanner)
         findViewById<View>(R.id.accBack).setOnClickListener { finish() }
         findViewById<View>(R.id.accMenu).setOnClickListener { showMenu(it) }
+        setupBalloon()
 
         web = WebView(this)
         if (mode == "profile" && profileName.isNotEmpty()) {
@@ -274,6 +284,104 @@ open class AccountActivity : AppCompatActivity() {
         showBanner((if (ok) "✓ " else "✗ ") + msg)
         if (action == ACTION_QUOTA) handler.postDelayed({ finish() }, 1500)
         else Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+    }
+
+    /**
+     * Muse Multi-style in-app balloon to switch accounts without going back to
+     * the Akun tab. Only for normal browsing (ACTION_OPEN): hidden during
+     * compose (switching would drop the pasted text) and behind the
+     * broadcast/quota cover. Draggable, snaps to the nearest side edge, and
+     * hides while the keyboard is open so it never covers the composer.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupBalloon() {
+        if (action != ACTION_OPEN) return
+        val root = findViewById<FrameLayout>(R.id.accRoot)
+        val size = Ui.dp(this, 52)
+        val b = TextView(this).apply {
+            text = accName.trim().firstOrNull()?.uppercase() ?: "M"
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            contentDescription = "Pindah akun"
+            alpha = 0.92f
+            elevation = Ui.dp(this@AccountActivity, 6).toFloat()
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Ui.attr(this@AccountActivity, R.attr.mtAccent))
+                setStroke(Ui.dp(this@AccountActivity, 2), Color.WHITE)
+            }
+            setOnClickListener { showSwitcher() }
+        }
+        root.addView(b, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END).apply {
+            marginEnd = Ui.dp(this@AccountActivity, 14)
+            bottomMargin = Ui.dp(this@AccountActivity, 96) // above the muse.ai composer
+        })
+        balloon = b
+
+        var downX = 0f; var downY = 0f; var startX = 0f; var startY = 0f; var moved = false
+        b.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    startX = v.x; startY = v.y; moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX; val dy = event.rawY - downY
+                    if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > Ui.dp(this, 8)) moved = true
+                    if (moved) {
+                        v.x = (startX + dx).coerceIn(0f, (root.width - v.width).toFloat().coerceAtLeast(0f))
+                        v.y = (startY + dy).coerceIn(0f, (root.height - v.height).toFloat().coerceAtLeast(0f))
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (moved) {
+                        // Snap to the nearest side edge, keep vertical position.
+                        val margin = Ui.dp(this, 14).toFloat()
+                        val targetX = if (v.x + v.width / 2 < root.width / 2) margin
+                            else (root.width - v.width - margin).coerceAtLeast(0f)
+                        v.animate().x(targetX).setDuration(160).start()
+                    } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        v.performClick()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val ime = insets.isVisible(WindowInsetsCompat.Type.ime()) ||
+                insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > 0
+            if (ime != keyboardOpen) {
+                keyboardOpen = ime
+                balloon?.visibility = if (ime) View.GONE else View.VISIBLE
+            }
+            insets
+        }
+    }
+
+    private fun showSwitcher() {
+        val accounts = Store.accounts(this)
+        val labels = ArrayList<String>()
+        labels.add("← Kembali ke daftar akun")
+        accounts.forEach { a -> labels.add((if (a.id == accId) "✓ " else "") + a.name) }
+        AlertDialog.Builder(this)
+            .setTitle("Pindah akun")
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (which == 0) {
+                    finish() // back to the Akun tab underneath
+                } else {
+                    val target = accounts.getOrNull(which - 1)
+                    if (target != null && target.id != accId) {
+                        startActivity(Isolation.intent(this, target, ACTION_OPEN))
+                        finish()
+                    }
+                }
+            }
+            .show()
     }
 
     private fun showMenu(anchor: View) {
