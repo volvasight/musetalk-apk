@@ -1,11 +1,13 @@
 package id.volvasight.musetalk
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -16,6 +18,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -29,6 +32,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.ProfileStore
@@ -105,6 +109,38 @@ open class AccountActivity : AppCompatActivity() {
         fileCallback = null
     }
 
+    /** WebView getUserMedia request waiting on the Android runtime-permission dialog. */
+    private var pendingMediaRequest: PermissionRequest? = null
+
+    private val mediaPermissions = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        val req = pendingMediaRequest ?: return@registerForActivityResult
+        pendingMediaRequest = null
+        grantMediaIfAllowed(req)
+    }
+
+    /**
+     * Grant mic/camera to the page only for allowed hosts (muse.ai & co.) and
+     * only the resources whose Android runtime permission Kyra actually gave.
+     * Anything else (other hosts, MIDI, protected media) is denied.
+     */
+    private fun grantMediaIfAllowed(req: PermissionRequest) {
+        if (!hostAllowed(req.origin?.host)) { req.deny(); return }
+        val granted = req.resources.filter { res ->
+            when (res) {
+                PermissionRequest.RESOURCE_AUDIO_CAPTURE ->
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                        PackageManager.PERMISSION_GRANTED
+                PermissionRequest.RESOURCE_VIDEO_CAPTURE ->
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+                        PackageManager.PERMISSION_GRANTED
+                else -> false
+            }
+        }
+        if (granted.isEmpty()) req.deny() else req.grant(granted.toTypedArray())
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(Prefs.themeRes(intent.getStringExtra(EXTRA_THEME) ?: "krem"))
@@ -142,7 +178,8 @@ open class AccountActivity : AppCompatActivity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
-            mediaPlaybackRequiresUserGesture = true
+            // Suara balasan telepon harus bisa bunyi tanpa ketukan tambahan.
+            mediaPlaybackRequiresUserGesture = false
             setSupportMultipleWindows(false)
             allowFileAccess = false
             allowContentAccess = false
@@ -177,6 +214,33 @@ open class AccountActivity : AppCompatActivity() {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = cb
                 return try { filePicker.launch(params.createIntent()); true } catch (_: Exception) { fileCallback = null; false }
+            }
+
+            // Telepon suara muse.ai minta mic (getUserMedia). Default WebChromeClient
+            // menolak semua, jadi harus ditangani: minta izin Android dulu bila belum
+            // ada, lalu grant hanya untuk host yang diizinkan.
+            override fun onPermissionRequest(request: PermissionRequest) {
+                if (!hostAllowed(request.origin?.host)) { request.deny(); return }
+                val needed = mutableListOf<String>()
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources &&
+                    ContextCompat.checkSelfPermission(this@AccountActivity, Manifest.permission.RECORD_AUDIO) !=
+                        PackageManager.PERMISSION_GRANTED
+                ) needed += Manifest.permission.RECORD_AUDIO
+                if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in request.resources &&
+                    ContextCompat.checkSelfPermission(this@AccountActivity, Manifest.permission.CAMERA) !=
+                        PackageManager.PERMISSION_GRANTED
+                ) needed += Manifest.permission.CAMERA
+                if (needed.isEmpty()) {
+                    grantMediaIfAllowed(request)
+                } else {
+                    pendingMediaRequest?.deny()
+                    pendingMediaRequest = request
+                    mediaPermissions.launch(needed.toTypedArray())
+                }
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (pendingMediaRequest === request) pendingMediaRequest = null
             }
         }
 
@@ -454,6 +518,7 @@ open class AccountActivity : AppCompatActivity() {
         openInMainProcess.remove(accId)
         if (!actionDone && job.isNotEmpty()) Store.writeResult(this, job, accId, false, "Ditutup sebelum selesai.")
         fileCallback?.onReceiveValue(null)
+        pendingMediaRequest?.deny(); pendingMediaRequest = null
         if (::web.isInitialized) { (web.parent as? FrameLayout)?.removeView(web); web.destroy() }
         super.onDestroy()
     }
